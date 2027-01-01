@@ -61,10 +61,10 @@ export default function WelcomeScreen({ onSelectPrompt, health, onOpenGraph }) {
             color: 'var(--text-secondary)',
           }}
         >
-          <span
+          {/* <span
             className="w-1.5 h-1.5 rounded-full"
             style={{ background: health?.online ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}
-          />
+          /> */}
          
           <ArrowUpRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
         </motion.button>
