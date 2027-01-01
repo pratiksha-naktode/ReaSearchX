@@ -44,7 +44,7 @@ export default function WelcomeScreen({ onSelectPrompt, health, onOpenGraph }) {
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="mb-3"
         >
-          <ResearchOrb size="md" active={health?.online} />
+          
         </motion.div>
 
         {/* Live pipeline pill */}
@@ -65,11 +65,7 @@ export default function WelcomeScreen({ onSelectPrompt, health, onOpenGraph }) {
             className="w-1.5 h-1.5 rounded-full"
             style={{ background: health?.online ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}
           />
-          <span>
-            {health?.online
-              ? `Connected to ${health.model} · View Agent Graph`
-              : 'Autonomous LangGraph Research Agent'}
-          </span>
+         
           <ArrowUpRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
         </motion.button>
 
