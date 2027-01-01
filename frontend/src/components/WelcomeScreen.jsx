@@ -91,8 +91,7 @@ export default function WelcomeScreen({ onSelectPrompt, health, onOpenGraph }) {
           className="text-[13.5px] sm:text-[14.5px] max-w-xl leading-relaxed mb-4"
           style={{ color: 'var(--text-secondary)' }}
         >
-          ResearchX autonomously searches the live web, reads full pages in Markdown,
-          cross-checks evidence in a LangGraph loop, and returns structured, cited briefs.
+        
         </motion.p>
 
         {/* Capability pills */}
