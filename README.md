@@ -33,10 +33,12 @@ Instead of returning opaque answers, ResearchX streams its live execution steps 
 - **Full-Page Markdown Extraction (`fetch_url`)** — Fetches authoritative HTTP(S) pages and converts readable content into Markdown (safely capped at 12,000 characters).
 - **Real-Time SSE Streaming (`POST /chat/stream`)** — Emits live `status`, `trace`, `sources`, `final`, and `error` events as the graph executes.
 - **Standard REST Endpoint (`POST /chat`)** — Full backward-compatible JSON API with multi-turn `history`, `sources`, `trace`, and latency metadata (also used automatically as a fallback if streaming is unavailable).
+- **Basic JWT Authentication** — Email/password registration and login backed by `bcryptjs` password hashing, signed `jsonwebtoken` Bearer tokens, a file-backed user store (`backend/data/users.json`), and `requireAuth` protection on `/chat` and `/chat/stream`.
 - **Three Research Modes** — `quick`, `balanced`, and `deep` modes dynamically tune system instructions and LangGraph recursion limits.
 - **Health Monitoring (`GET /health`)** — Reports server status, active model name, registered tools, and API key availability.
 
 ### Frontend Studio UI/UX
+- **Protected Sign In / Create Account Screen** — Glassmorphic auth gate with password visibility toggle, inline validation, automatic JWT session restore via `/auth/me`, user-scoped `localStorage` threads, and a profile card with Sign Out in the sidebar.
 - **Conversational Research Workspace** — Smooth glassmorphic layout with Dark (Obsidian) and Light (Warm Paper) themes persisted in `localStorage`.
 - **Live Execution Trace Stepper** — Collapsible real-time timeline inside each assistant response showing search queries, hit counts, pages read, and step timings.
 - **Rich Markdown & Citations** — Renders GFM tables, lists, blockquotes, syntax-styled code blocks with one-click copy, and clickable external citation links.
@@ -94,17 +96,25 @@ ReaSearchX/
 │   ├── config/
 │   │   ├── ateve.js              # Ateve SDK client configuration
 │   │   └── llm.js                # Google Gemini LLM configuration
+│   ├── middleware/
+│   │   └── auth.js               # JWT signing & requireAuth middleware
+│   ├── routes/
+│   │   └── auth.js               # /auth/register, /auth/login, /auth/me routes
 │   ├── tools/
 │   │   ├── fetchTool.js          # fetch_url LangChain tool (Markdown page reader)
 │   │   └── webSearchTool.js      # webSearch LangChain tool (Ateve search)
+│   ├── utils/
+│   │   └── userStore.js          # File-backed JSON user store (backend/data/users.json)
+│   ├── .env.example              # Environment variable template
 │   ├── graph.js                  # LangGraph StateGraph definition & conditional edges
-│   ├── index.js                  # Express 5 server (/health, /chat, /chat/stream)
+│   ├── index.js                  # Express 5 server (/health, /auth, /chat, /chat/stream)
 │   ├── package.json
 │   └── .env                      # Local environment variables (not committed)
 ├── frontend/
 │   ├── public/
 │   ├── src/
 │   │   ├── components/
+│   │   │   ├── AuthScreen.jsx       # JWT Sign In / Create Account screen
 │   │   │   ├── CommandPalette.jsx   # Ctrl+K / Cmd+K quick navigation modal
 │   │   │   ├── Composer.jsx         # Floating prompt input & research mode switcher
 │   │   │   ├── InspectorDrawer.jsx  # Sources list & live LangGraph visualizer
@@ -152,15 +162,17 @@ cd backend
 npm install
 ```
 
-Create a `.env` file inside `backend/`:
+Create a `.env` file inside `backend/` (you can copy `backend/.env.example`):
 
 ```env
 PORT=8000
 GOOGLE_API_KEY=your_google_gemini_api_key
 ATIVE_AI_KEY=your_ateve_api_key
+JWT_SECRET=replace_with_a_long_random_secret_string
+JWT_EXPIRES_IN=7d
 ```
 
-> **Note:** `backend/config/ateve.js` checks `ATIVE_AI_KEY` first and also accepts `ATEVE_API_KEY` as a fallback. If `PORT` is omitted, Express defaults to `5000`.
+> **Note:** `backend/config/ateve.js` checks `ATIVE_AI_KEY` first and also accepts `ATEVE_API_KEY` as a fallback. Generate a strong `JWT_SECRET` using `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. If `PORT` is omitted, Express defaults to `5000`.
 
 Start the backend server:
 
@@ -196,6 +208,16 @@ Vite starts on `http://localhost:5173` and automatically proxies `/api/*` reques
 ---
 
 ## API Reference
+
+### Authentication (`POST /auth/register`, `POST /auth/login`, `GET /auth/me`)
+
+| Endpoint | Auth | Body / Header | Response |
+| --- | --- | --- | --- |
+| `POST /auth/register` | Public | `{ name, email, password }` | `201 { token, user }` |
+| `POST /auth/login` | Public | `{ email, password }` | `200 { token, user }` |
+| `GET /auth/me` | Bearer JWT | `Authorization: Bearer <token>` | `200 { user }` |
+
+> Both `POST /chat` and `POST /chat/stream` require `Authorization: Bearer <token>`. Registered users are stored locally in `backend/data/users.json` (gitignored) with `bcryptjs` password hashes.
 
 ### `GET /health`
 Returns server health, model configuration, tool names, and key presence flags.
@@ -239,6 +261,7 @@ Runs the full LangGraph research pipeline and returns a single JSON response.
 ```bash
 curl -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
   -d '{"query":"What is the latest stable version of React?","mode":"quick"}'
 ```
 

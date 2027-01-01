@@ -1,4 +1,17 @@
+import { loadToken } from './storage'
+
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
+
+function createApiError(message, status) {
+  const err = new Error(message)
+  err.status = status
+  return err
+}
+
+function getAuthHeaders(tokenOverride = null) {
+  const token = tokenOverride || loadToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 
 export async function checkHealth() {
   const start = performance.now()
@@ -17,6 +30,7 @@ export async function checkHealth() {
       message: data.message || 'healthy',
       model: data.model || 'gemini-3.5-flash-lite',
       tools: Array.isArray(data.tools) ? data.tools : ['webSearch', 'fetch_url'],
+      authEnabled: Boolean(data.authEnabled),
       hasGoogleKey: data.hasGoogleKey ?? true,
       hasAteveKey: data.hasAteveKey ?? true,
     }
@@ -29,17 +43,59 @@ export async function checkHealth() {
   }
 }
 
-export async function sendResearch({ query, history = [], mode = 'balanced', signal }) {
-  const res = await fetch(`${API_BASE}/chat`, {
+export async function registerUser({ name, email, password }) {
+  const res = await fetch(`${API_BASE}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw createApiError(data?.error || `Registration failed (${res.status})`, res.status)
+  }
+  return data
+}
+
+export async function loginUser({ email, password }) {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw createApiError(data?.error || `Sign in failed (${res.status})`, res.status)
+  }
+  return data
+}
+
+export async function fetchCurrentUser(token) {
+  const res = await fetch(`${API_BASE}/auth/me`, {
+    method: 'GET',
+    headers: { ...getAuthHeaders(token) },
+    cache: 'no-store',
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw createApiError(data?.error || `Session invalid (${res.status})`, res.status)
+  }
+  return data.user
+}
+
+export async function sendResearch({ query, history = [], mode = 'balanced', signal, token }) {
+  const res = await fetch(`${API_BASE}/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(token),
+    },
     body: JSON.stringify({ query, history, mode }),
     signal,
   })
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error(data?.error || `Request failed with status ${res.status}`)
+    throw createApiError(data?.error || `Request failed with status ${res.status}`, res.status)
   }
 
   return {
@@ -54,12 +110,13 @@ export async function sendResearch({ query, history = [], mode = 'balanced', sig
  * Streams real-time LangGraph execution steps via SSE (/chat/stream)
  * and transparently falls back to /chat if streaming is unavailable.
  */
-export async function streamResearch({ query, history = [], mode = 'balanced', signal, onEvent }) {
+export async function streamResearch({ query, history = [], mode = 'balanced', signal, token, onEvent }) {
   const res = await fetch(`${API_BASE}/chat/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
+      ...getAuthHeaders(token),
     },
     body: JSON.stringify({ query, history, mode }),
     signal,
@@ -67,18 +124,18 @@ export async function streamResearch({ query, history = [], mode = 'balanced', s
 
   if (res.status === 404 || res.status === 405) {
     onEvent?.('status', { node: 'llm', label: 'Running ResearchX agent' })
-    const result = await sendResearch({ query, history, mode, signal })
+    const result = await sendResearch({ query, history, mode, signal, token })
     onEvent?.('final', result)
     return result
   }
 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error(data?.error || `Request failed with status ${res.status}`)
+    throw createApiError(data?.error || `Request failed with status ${res.status}`, res.status)
   }
 
   if (!res.body) {
-    const result = await sendResearch({ query, history, mode, signal })
+    const result = await sendResearch({ query, history, mode, signal, token })
     onEvent?.('final', result)
     return result
   }

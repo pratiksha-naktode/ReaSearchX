@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Check,
+  LogOut,
   MessageSquare,
   Moon,
   PanelLeftClose,
   Pin,
   Plus,
-  RefreshCw,
   Search,
   Sparkles,
   Sun,
@@ -33,6 +33,8 @@ export default function Sidebar({
   onOpenCommandPalette,
   onCloseMobile,
   isMobileOpen,
+  user,
+  onLogout,
 }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [editingId, setEditingId] = useState(null)
@@ -316,19 +318,87 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Footer: Live Backend Status + Theme toggle */}
-      {/* Footer: Developer Credit */}
-<div
-  className="mt-auto px-4 py-4 text-center border-t"
-  style={{ borderColor: 'var(--border-subtle)' }}
->
-  <p className="text-xs text-gray-400 tracking-wide">
-    Developed  by
-    <span className="ml-1 font-semibold text-gray-200">
-      Pratiksha
-    </span>
-  </p>
-</div>
+      {/* Footer: User Profile, Controls & Developer Credit */}
+      <div
+        className="mt-auto p-3 border-t space-y-2.5"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
+        {user && (
+          <div
+            className="flex items-center gap-2.5 p-2 rounded-xl border"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[12px] font-bold text-white shrink-0"
+              style={{ background: 'linear-gradient(135deg, #4f46e5, #0891b2)' }}
+            >
+              {(user.name || user.email || 'U')
+                .split(/\s+/)
+                .map((p) => p[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                {user.name}
+              </p>
+              <p className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+                {user.email}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign out"
+              className="p-1.5 rounded-lg hover:bg-rose-500/15 transition-colors cursor-pointer shrink-0"
+              style={{ color: 'var(--text-muted)' }}
+              aria-label="Sign out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition-colors hover:brightness-110 cursor-pointer"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <Search className="w-3.5 h-3.5" />
+            Quick Jump
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            className="p-1.5 rounded-lg border transition-colors hover:brightness-110 cursor-pointer"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+
+        <p className="pt-1 text-center text-xs tracking-wide" style={{ color: 'var(--text-muted)' }}>
+          Developed by
+          <span className="ml-1 font-semibold" style={{ color: 'var(--text-primary)' }}>
+            Pratiksha
+          </span>
+        </p>
+      </div>
     </div>
   )
 

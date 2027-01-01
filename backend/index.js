@@ -2,6 +2,8 @@ import express from "express";
 import dotenv from "dotenv";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import graph, { tools } from "./graph.js";
+import authRoutes from "./routes/auth.js";
+import { requireAuth } from "./middleware/auth.js";
 
 dotenv.config();
 
@@ -170,6 +172,9 @@ function formatErrorMessage(error) {
     return message;
 }
 
+// Auth routes
+app.use("/auth", authRoutes);
+
 // Health check
 app.get("/health", (req, res) => {
     return res.json({
@@ -177,14 +182,15 @@ app.get("/health", (req, res) => {
         service: "ResearchX Agent API",
         model: MODEL_NAME,
         tools: tools.map((t) => t.name),
+        authEnabled: true,
         hasGoogleKey: Boolean(process.env.GOOGLE_API_KEY),
         hasAteveKey: Boolean(process.env.ATIVE_AI_KEY || process.env.ATEVE_API_KEY),
         timestamp: new Date().toISOString(),
     });
 });
 
-// Standard Chat API (JSON)
-app.post("/chat", async (req, res) => {
+// Standard Chat API (JSON) - Protected by JWT
+app.post("/chat", requireAuth, async (req, res) => {
     const startedAt = Date.now();
     try {
         const { query, history, mode } = req.body || {};
@@ -244,8 +250,8 @@ app.post("/chat", async (req, res) => {
     }
 });
 
-// Streaming Chat API (Server-Sent Events) for live LangGraph execution trace
-app.post("/chat/stream", async (req, res) => {
+// Streaming Chat API (Server-Sent Events) for live LangGraph execution trace - Protected by JWT
+app.post("/chat/stream", requireAuth, async (req, res) => {
     const startedAt = Date.now();
     const { query, history, mode } = req.body || {};
 

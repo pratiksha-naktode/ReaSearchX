@@ -14,24 +14,38 @@ import MessageBubble from './components/MessageBubble'
 import Composer from './components/Composer'
 import InspectorDrawer from './components/InspectorDrawer'
 import CommandPalette from './components/CommandPalette'
-import { checkHealth, streamResearch } from './lib/api'
+import AuthScreen from './components/AuthScreen'
+import ResearchOrb from './components/ResearchOrb'
+import { checkHealth, fetchCurrentUser, streamResearch } from './lib/api'
 import { createThread, deriveTitle } from './lib/constants'
 import {
+  clearAuth,
   loadMode,
   loadTheme,
   loadThreads,
+  loadToken,
+  loadUser,
   saveMode,
   saveTheme,
   saveThreads,
+  saveToken,
+  saveUser,
 } from './lib/storage'
 
 export default function App() {
+  const [token, setToken] = useState(() => loadToken())
+  const [user, setUser] = useState(() => loadUser())
+  const [authChecking, setAuthChecking] = useState(() => Boolean(loadToken()))
+  const [authMessage, setAuthMessage] = useState('')
+
   const [threads, setThreads] = useState(() => {
-    const saved = loadThreads()
+    const initialUser = loadUser()
+    const saved = loadThreads(initialUser?.id)
     return saved.length > 0 ? saved : [createThread()]
   })
   const [activeThreadId, setActiveThreadId] = useState(() => {
-    const saved = loadThreads()
+    const initialUser = loadUser()
+    const saved = loadThreads(initialUser?.id)
     return saved[0]?.id || null
   })
   const [theme, setTheme] = useState(() => loadTheme())
@@ -48,6 +62,63 @@ export default function App() {
 
   const abortRef = useRef(null)
   const messagesEndRef = useRef(null)
+
+  const handleLogout = useCallback((message = '') => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setIsGenerating(false)
+    setActiveNode(null)
+    setInspectorOpen(false)
+    setPaletteOpen(false)
+    setFocusedSources(null)
+    clearAuth()
+    setToken(null)
+    setUser(null)
+    setAuthMessage(message)
+  }, [])
+
+  const handleAuthenticated = useCallback((nextToken, nextUser) => {
+    saveToken(nextToken)
+    saveUser(nextUser)
+    setToken(nextToken)
+    setUser(nextUser)
+    setAuthMessage('')
+    const userThreads = loadThreads(nextUser?.id)
+    const hydrated = userThreads.length > 0 ? userThreads : [createThread()]
+    setThreads(hydrated)
+    setActiveThreadId(hydrated[0].id)
+  }, [])
+
+  // Validate stored JWT on initial mount
+  useEffect(() => {
+    const storedToken = loadToken()
+    if (!storedToken) {
+      setAuthChecking(false)
+      return
+    }
+
+    let cancelled = false
+    fetchCurrentUser(storedToken)
+      .then((verifiedUser) => {
+        if (cancelled) return
+        saveUser(verifiedUser)
+        setUser(verifiedUser)
+        setToken(storedToken)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        if (err?.status === 401) {
+          handleLogout(err.message || 'Your session expired. Please sign in again.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAuthChecking(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [handleLogout])
 
   // Ensure activeThreadId always points to an existing thread
   useEffect(() => {
@@ -67,11 +138,14 @@ export default function App() {
   }, [mode])
 
   useEffect(() => {
-    saveThreads(threads)
-  }, [threads])
+    if (user?.id) {
+      saveThreads(threads, user.id)
+    }
+  }, [threads, user?.id])
 
   // Keyboard shortcut: Ctrl+K / Cmd+K
   useEffect(() => {
+    if (!user || !token) return
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -80,7 +154,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [user, token])
 
   const refreshHealth = useCallback(async () => {
     setHealth((prev) => ({ ...prev, checking: true }))
@@ -124,9 +198,7 @@ export default function App() {
   const displayedSources = focusedSources || threadSources
 
   const updateThread = useCallback((threadId, updater) => {
-    setThreads((prev) =>
-      prev.map((t) => (t.id === threadId ? updater(t) : t))
-    )
+    setThreads((prev) => prev.map((t) => (t.id === threadId ? updater(t) : t)))
   }, [])
 
   const handleNewThread = useCallback(() => {
@@ -248,6 +320,7 @@ export default function App() {
           query,
           history: historyPayload,
           mode: chosenMode,
+          token,
           signal: controller.signal,
           onEvent: (event, payload) => {
             if (event === 'status') {
@@ -290,6 +363,10 @@ export default function App() {
           }))
         }
       } catch (err) {
+        if (err?.status === 401) {
+          handleLogout(err.message || 'Your session has expired. Please sign in again.')
+          return
+        }
         if (err?.name === 'AbortError') {
           patchAssistant((m) => ({
             ...m,
@@ -312,7 +389,7 @@ export default function App() {
         setActiveNode(null)
       }
     },
-    [activeThreadId, isGenerating, mode, refreshHealth, threads, updateThread]
+    [activeThreadId, handleLogout, isGenerating, mode, refreshHealth, threads, token, updateThread]
   )
 
   const handleRetryFromAssistant = useCallback(
@@ -378,6 +455,34 @@ export default function App() {
     return -1
   })()
 
+  if (authChecking) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div
+          className="h-screen w-screen flex flex-col items-center justify-center gap-4 bg-dot-grid"
+          style={{ backgroundColor: 'var(--bg-canvas)' }}
+        >
+          <ResearchOrb size="md" active />
+          <p className="text-[13px] font-medium shimmer-text">Verifying your session...</p>
+        </div>
+      </MotionConfig>
+    )
+  }
+
+  if (!token || !user) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AuthScreen
+          onAuthenticated={handleAuthenticated}
+          initialMessage={authMessage}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          health={health}
+        />
+      </MotionConfig>
+    )
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div
@@ -407,6 +512,8 @@ export default function App() {
             onOpenCommandPalette={() => setPaletteOpen(true)}
             isMobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
+            user={user}
+            onLogout={() => handleLogout('')}
           />
         </div>
 

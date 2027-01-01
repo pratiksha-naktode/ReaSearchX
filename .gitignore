@@ -9,6 +9,9 @@ backend/node_modules/
 .env.*
 !.env.example
 
+# Local user database
+backend/data/
+
 # Build files
 dist/
 build/
