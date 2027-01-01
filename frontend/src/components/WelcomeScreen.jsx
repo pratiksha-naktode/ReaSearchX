@@ -38,14 +38,14 @@ export default function WelcomeScreen({ onSelectPrompt, health, onOpenGraph }) {
     <div className="flex-1 overflow-y-auto custom-scroll flex flex-col items-center px-4 sm:px-6 py-4 sm:py-6">
       <div className="w-full max-w-3xl my-auto flex flex-col items-center text-center">
         {/* Hero orbital emblem */}
-        <motion.div
+        {/* <motion.div
           initial={{ opacity: 0, scale: 0.85, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="mb-3"
         >
           
-        </motion.div>
+        </motion.div> */}
 
        
 
