@@ -47,27 +47,7 @@ export default function WelcomeScreen({ onSelectPrompt, health, onOpenGraph }) {
           
         </motion.div>
 
-        {/* Live pipeline pill */}
-        <motion.button
-          type="button"
-          onClick={onOpenGraph}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.08, duration: 0.45 }}
-          className="group inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-medium mb-3 cursor-pointer transition-all hover:scale-[1.02]"
-          style={{
-            background: 'var(--bg-surface)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          {/* <span
-            className="w-1.5 h-1.5 rounded-full"
-            style={{ background: health?.online ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}
-          /> */}
-         
-          <ArrowUpRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-        </motion.button>
+       
 
         {/* Editorial Headline */}
         <motion.h1
